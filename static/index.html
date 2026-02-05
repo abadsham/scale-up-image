@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Media Upscaler</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --bg: #0f172a;
+            --card-bg: #1e293b;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent: #10b981;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: var(--bg);
+            color: var(--text-main);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 500px;
+            padding: 2rem;
+            background: var(--card-bg);
+            border-radius: 1.5rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        h1 {
+            text-align: center;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            background: linear-gradient(to right, #818cf8, #c084fc);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        p.subtitle {
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 0.875rem;
+            margin-bottom: 2rem;
+        }
+
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: var(--text-muted);
+        }
+
+        select,
+        input[type="file"] {
+            width: 100%;
+            padding: 0.75rem;
+            background: rgba(15, 23, 42, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 0.75rem;
+            color: white;
+            outline: none;
+            box-sizing: border-box;
+        }
+
+        .upload-area {
+            border: 2px dashed rgba(255, 255, 255, 0.2);
+            border-radius: 1rem;
+            padding: 2rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-bottom: 1.5rem;
+        }
+
+        .upload-area:hover {
+            border-color: var(--primary);
+            background: rgba(99, 102, 241, 0.05);
+        }
+
+        button {
+            width: 100%;
+            padding: 1rem;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        button:hover {
+            background: var(--primary-hover);
+            transform: translateY(-1px);
+        }
+
+        button:disabled {
+            background: var(--text-muted);
+            cursor: not-allowed;
+        }
+
+        #result {
+            margin-top: 1.5rem;
+            padding: 1rem;
+            border-radius: 0.75rem;
+            display: none;
+        }
+
+        .success {
+            background: rgba(16, 185, 129, 0.1);
+            border: 1px solid var(--accent);
+            color: var(--accent);
+        }
+
+        .error {
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid #ef4444;
+            color: #ef4444;
+        }
+
+        .loading-spinner {
+            display: none;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        #preview {
+            max-width: 100%;
+            margin-top: 1rem;
+            border-radius: 0.5rem;
+            display: none;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>Upscale AI</h1>
+        <p class="subtitle">Bawa kualitas gambar & video Anda ke tingkat berikutnya</p>
+
+        <form id="upscaleForm">
+            <div class="form-group">
+                <label>Pilih File</label>
+                <div class="upload-area" id="dropZone">
+                    <p id="fileName">Klik atau seret file ke sini</p>
+                    <input type="file" id="fileInput" name="file" style="display: none" accept="image/*,video/*">
+                </div>
+                <img id="preview" alt="Preview">
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                <div class="form-group">
+                    <label>Skala</label>
+                    <select name="scale">
+                        <option value="2">2x</option>
+                        <option value="4">4x</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Mode</label>
+                    <select name="mode" id="modeSelect">
+                        <option value="cv">Cepat (CV)</option>
+                        <option value="ai">AI (Real-ESRGAN)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-group" id="interpolationGroup">
+                <label>Interpolasi (CV Only)</label>
+                <select name="interpolation" id="interpolationSelect">
+                    <option value="cubic">Cubic (Standar & Halus)</option>
+                    <option value="lanczos">Lanczos (Paling Tajam & Detail)</option>
+                    <option value="linear">Linear (Cepat & Standar)</option>
+                </select>
+                <p id="interpolationDesc" style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.5rem;">
+                    Bicubic: Keseimbangan antara kualitas dan kecepatan.
+                </p>
+            </div>
+
+            <button type="submit" id="submitBtn">
+                <span id="btnText">Mulai Upscale</span>
+                <div class="loading-spinner" id="spinner"></div>
+            </button>
+        </form>
+
+        <div id="result"></div>
+    </div>
+
+    <script>
+        const form = document.getElementById('upscaleForm');
+        const fileInput = document.getElementById('fileInput');
+        const dropZone = document.getElementById('dropZone');
+        const fileNameDisplay = document.getElementById('fileName');
+        const submitBtn = document.getElementById('submitBtn');
+        const btnText = document.getElementById('btnText');
+        const spinner = document.getElementById('spinner');
+        const resultDiv = document.getElementById('result');
+        const preview = document.getElementById('preview');
+        const modeSelect = document.getElementById('modeSelect');
+        const interpolationGroup = document.getElementById('interpolationGroup');
+        const interpolationSelect = document.getElementById('interpolationSelect');
+        const interpolationDesc = document.getElementById('interpolationDesc');
+
+        const interpTexts = {
+            cubic: "Bicubic: Keseimbangan antara kualitas dan kecepatan. Cocok untuk penggunaan umum.",
+            lanczos: "Lanczos: Memberikan ketajaman dan detail terbaik, namun sedikit lebih berat.",
+            linear: "Bilinear: Metode paling cepat, namun hasil mungkin terlihat sedikit buram."
+        };
+
+        interpolationSelect.addEventListener('change', () => {
+            interpolationDesc.textContent = interpTexts[interpolationSelect.value];
+        });
+
+        modeSelect.addEventListener('change', () => {
+            interpolationGroup.style.display = modeSelect.value === 'ai' ? 'none' : 'block';
+        });
+
+        dropZone.onclick = () => fileInput.click();
+
+        fileInput.onchange = (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                fileNameDisplay.textContent = file.name;
+                if (file.type.startsWith('image/')) {
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        preview.src = e.target.result;
+                        preview.style.display = 'block';
+                    };
+                    reader.readAsDataURL(file);
+                } else {
+                    preview.style.display = 'none';
+                }
+            }
+        };
+
+        form.onsubmit = async (e) => {
+            e.preventDefault();
+
+            if (!fileInput.files[0]) {
+                alert('Silakan pilih file terlebih dahulu');
+                return;
+            }
+
+            const formData = new FormData(form);
+
+            submitBtn.disabled = true;
+            btnText.style.display = 'none';
+            spinner.style.display = 'block';
+            resultDiv.style.display = 'none';
+
+            try {
+                const response = await fetch('/upscale', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                resultDiv.style.display = 'block';
+                if (response.ok) {
+                    resultDiv.className = 'success';
+                    resultDiv.innerHTML = `<strong>Berhasil!</strong><br>${data.message}<br><br><a href="${data.url}" download style="color: var(--accent); text-decoration: none; font-weight: bold;">Download Hasil</a>`;
+                } else {
+                    resultDiv.className = 'error';
+                    resultDiv.innerHTML = `<strong>Gagal:</strong> ${data.message}`;
+                }
+            } catch (err) {
+                resultDiv.style.display = 'block';
+                resultDiv.className = 'error';
+                resultDiv.innerHTML = `<strong>Error:</strong> Terjadi kesalahan saat menghubungi server.`;
+            } finally {
+                submitBtn.disabled = false;
+                btnText.style.display = 'block';
+                spinner.style.display = 'none';
+            }
+        };
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,7 @@
+opencv-python
+numpy
+Pillow
+real-esrgan
+# Note: real-esrgan might need manual installation for specific backends
+# but including it here for completeness.
+# ffmpeg is a system dependency.
